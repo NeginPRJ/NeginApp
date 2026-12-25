@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>نگین ماهان | گزارش‌های مالی</title>
 <style>@font-face {
@@ -203,6 +203,7 @@ body{font-family:Vazirmatn,Tahoma,sans-serif}
 .legend .out i{background:#d59a50}.legend i{background:#16a184}
 .toolbar label{font-size:12px;color:var(--muted)}
 .wide-table th,.wide-table td{white-space:nowrap}.number{font-variant-numeric:tabular-nums;white-space:nowrap}
+.table-mode,.table-swipe{display:none}
 .print-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .dashboard-links{margin-bottom:13px}
 .archive-card{display:grid;grid-template-columns:minmax(210px,1fr) minmax(225px,1.08fr) auto;gap:15px;align-items:center;padding:15px 17px;border-color:#a9d8ca}
@@ -269,6 +270,91 @@ body{font-family:Vazirmatn,Tahoma,sans-serif}
 .metric-value bdi{direction:ltr}
 @media(max-width:720px){.score-grid{grid-template-columns:1fr}.sidebar:not(.open){visibility:hidden}.top-controls{gap:5px}.hero h2{font-size:21px}}
 @media(max-width:450px){.metrics{grid-template-columns:1fr 1fr}.metric-value{font-size:15px}.bar-slot:nth-child(even) small{display:none}.source-card{align-items:flex-start}}
+.mobile-dock,.drawer-close,.top-identity small,.drawer-scrim{display:none}
+@media screen and (max-width:840px){
+  :root{--mobile-inset:env(safe-area-inset-bottom,0px);--mobile-gap:clamp(12px,4vw,25px)}
+  body.drawer-open{overflow:hidden}
+  .topbar{position:sticky;top:0;z-index:10;height:auto;min-height:62px;padding:8px var(--mobile-gap);gap:10px}
+  .top-start{min-width:0}
+  .top-identity{display:grid;line-height:1.55;min-width:0}
+  .top-identity small{display:block;color:var(--muted);font-size:10px}
+  .top-identity strong{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-controls{flex:none}
+  .topbar .icon-button,.topbar .button{min-height:44px}
+  .topbar .icon-button{width:44px}
+  .sidebar{z-index:30;width:min(78vw,300px);visibility:hidden}
+  .sidebar.open{visibility:visible}
+  .sidebar .brand{padding-inline-end:67px;padding-block:21px}
+  .sidebar .brand strong{font-size:18px}
+  .sidebar .nav-link{height:45px;padding-inline:12px}
+  .drawer-close{display:grid;position:absolute;inset:23px auto auto 15px;z-index:1;background:#194346;border-color:#427070;color:#fff;font-size:25px;line-height:1}
+  .drawer-scrim:not([hidden]){display:block;position:fixed;inset:0;z-index:25;background:#07202591;border:0;border-radius:0;padding:0;backdrop-filter:blur(3px)}
+  .mobile-dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;z-index:12;inset-inline:var(--mobile-gap);bottom:calc(8px + var(--mobile-inset));background:var(--surface);border:1px solid var(--line);border-radius:21px;padding:5px;gap:3px;box-shadow:0 12px 40px #062d3c25}
+  .mobile-dock a,.mobile-dock button{min-width:0;min-height:50px;display:grid;place-items:center;align-content:center;gap:2px;line-height:1.3;border-radius:15px;color:var(--muted);background:transparent;border:0;padding:3px}
+  .mobile-dock span{font-size:21px;height:24px;line-height:24px;font-weight:650}
+  .mobile-dock small{font-size:10px;font-weight:650;white-space:nowrap}
+  .mobile-dock [aria-current=page]{color:var(--accent);background:var(--accent-soft)}
+  #toast{bottom:calc(81px + var(--mobile-inset));inset-inline:var(--mobile-gap);width:auto;z-index:20}
+  .workspace main{padding:16px var(--mobile-gap) calc(88px + var(--mobile-inset));min-height:0}
+  .hero{border-radius:22px;min-height:152px;padding:16px;margin-bottom:12px}
+  .hero h2{font-size:clamp(20px,5.4vw,30px);margin-top:5px}
+  .hero p{font-size:11px;max-width:32ch;margin-block:5px 11px}
+  .hero .button{min-height:36px}
+  .hero .art{opacity:.52}
+  .archive-card{padding:12px 14px;border-radius:18px;gap:9px;margin-bottom:12px}
+  .archive-select-wrap select{min-height:45px}
+  .archive-meta{min-height:0}
+  .archive-heading{gap:8px}
+  .archive-heading h2{font-size:15px}
+  .archive-heading p{line-height:1.65}
+  .metrics{gap:9px;margin-bottom:12px}
+  .metric{min-height:85px;padding:10px 11px;border-radius:16px}
+  .metric-top{font-size:11px;line-height:1.5}
+  .metric-value{font-size:clamp(13px,3.8vw,22px);margin-top:6px;letter-spacing:-.025em}
+  .metric-value small{font-size:9px;margin-inline-start:4px}
+  .score-grid{grid-template-columns:minmax(0,1fr);gap:0}
+  .bar-chart{height:176px}
+  .panel{border-radius:18px;margin-bottom:12px}
+  .panel-head{padding:12px 13px}
+  .panel-pad{padding:0 12px 12px}
+  .dashboard-links a{flex:auto}
+  .page-title{margin-bottom:12px}
+  .page-title h1{font-size:clamp(21px,5.4vw,28px)}
+  .page-title p{line-height:1.65;font-size:12px}
+  .toolbar{gap:7px;align-items:end}
+  .toolbar .push{display:none}
+  .toolbar label{flex:1 1 43%;display:grid;min-width:0;gap:3px}
+  .toolbar label select{width:100%}
+  .toolbar .button,.toolbar input,.toolbar select,.publish-flow .button{min-height:44px}
+  .toolbar .button{flex:1 0 auto}
+  .toolbar input[type=search]{min-width:0}
+  main[data-view=ledger] .toolbar{display:grid;grid-template-columns:1fr 1fr}
+  main[data-view=ledger] .toolbar .primary{grid-column:1/-1;order:-1}
+  main[data-view=ledger] .toolbar input[type=search]{width:100%}
+  .table-mode{display:flex;align-items:center;gap:9px;width:fit-content;min-height:44px;margin:0 12px 9px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
+  .table-mode:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
+  .table-mode input{inline-size:17px;block-size:17px;min-height:0;margin:0;accent-color:var(--accent)}
+  .responsive-table:has(.table-mode input:checked) .table-swipe{display:block;margin:0 13px 8px;color:var(--muted);font-size:11px}
+  .table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  .responsive-table:has(.table-mode input:checked) tr>*:first-child,.heat-map tr>*:first-child{position:sticky;inset-inline-start:0;background:var(--paper);z-index:1;border-inline-end:1px solid var(--line)}
+  .responsive-table:not(:has(.table-mode input:checked)) .table-wrap{overflow:visible}
+  .responsive-table:not(:has(.table-mode input:checked)) :is(table,tbody){display:block;width:100%;min-width:0}
+  .responsive-table:not(:has(.table-mode input:checked)) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .responsive-table:not(:has(.table-mode input:checked)) tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:11px 12px;margin:0 9px 9px;border:1px solid var(--line);background:var(--paper);border-radius:14px}
+  .responsive-table:not(:has(.table-mode input:checked)) td{min-width:0;white-space:normal;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:0;border:0;text-align:start;font-size:13px;text-indent:0}
+  .responsive-table:not(:has(.table-mode input:checked)) td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:500}
+  .responsive-table:not(:has(.table-mode input:checked)) td:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px;border-bottom:1px solid var(--line);padding-bottom:7px;font-weight:750}
+  .responsive-table:not(:has(.table-mode input:checked)) td.number bdi{font-weight:750}
+  .ledger-cards:not(:has(.table-mode input:checked)) td:last-child{grid-column:1/-1}
+  .ledger-cards:not(:has(.table-mode input:checked)) td:last-child::before{display:none}
+  .ledger-cards td:last-child .button{min-height:40px}
+  .pagination .button{min-height:40px}
+  .publish-ready input{min-height:44px}
+  dialog{max-width:calc(100% - 24px);max-height:calc(93dvh - var(--mobile-inset));padding:14px;border-radius:20px}
+  dialog input,dialog select{min-height:44px}
+  input,select,textarea,.archive-select-wrap select{font-size:16px}
+}
+@media screen and (max-width:360px){.topbar .button{padding-inline:7px}.hero h2{font-size:19px}.metric-value{font-size:13px}.mobile-dock small{font-size:9px}}
 @media print{body{line-height:1.28}.layout,main{min-height:0}.page-title h1{font-size:18px}.panel{margin-bottom:6px}.metric{padding:5px}.wing-page{zoom:.86}.wing-page th,.wing-page td{font-size:10px;padding-block:2px}.print-columns td:first-child{min-width:0}.standalone-report main{padding:8px}.score-grid{display:block}}
 </style>
 <!-- Vazirmatn license
@@ -371,12 +457,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <body>
 <div class="layout">
   <aside class="sidebar" id="sidebar"><a class="brand" href="#home"><i class="gem" aria-hidden="true">◇</i><div><strong>نگین ماهان</strong><small>مدیریت مالی مجتمع</small></div></a>
+  <button class="drawer-close icon-button" data-do="menu-close" aria-label="بستن فهرست">×</button>
   <nav class="nav-wrap" id="nav" aria-label="گزارش‌ها"></nav>
   <div class="side-footer"><div class="local-status"><i></i><div>پردازش روی دستگاه<small>فایل‌ها به سرور ارسال نمی‌شوند</small></div></div></div></aside>
-  <div class="workspace"><header class="topbar"><div class="top-start"><button class="icon-button mobile-menu" data-do="menu" aria-label="منو">☰</button><strong id="crumb">داشبورد</strong></div>
+  <div class="workspace" id="workspace"><header class="topbar"><div class="top-start"><button class="icon-button mobile-menu" data-do="menu" aria-label="باز کردن منو" aria-expanded="false" aria-controls="sidebar">☰</button><div class="top-identity"><small>نگین ماهان</small><strong id="crumb">داشبورد</strong></div></div>
   <div class="top-controls"><button class="icon-button" data-do="theme" aria-label="تغییر پوسته">◐</button><a class="button secondary" href="#settings">تنظیمات</a></div></header>
   <main id="main"></main></div>
 </div>
+<button id="drawer-scrim" class="drawer-scrim no-print" data-do="menu-close" tabindex="-1" aria-hidden="true" hidden></button>
+<nav id="mobile-nav" class="mobile-dock no-print" aria-label="دسترسی سریع"></nav>
 <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
 <input type="file" id="archive-folder" webkitdirectory multiple hidden>
 <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
@@ -955,10 +1044,20 @@ const info=(text,err=false)=>{
   const toast=$("#toast");toast.textContent=text;toast.style.background=err?"#8b3041":"#123935";
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.textContent="",4500);
 };
-function table(head,rows,{exportable=true}={}){
+function table(head,rows,{exportable=true,mobileCards=false}={}){
   if(exportable)excelOutput.push([head,...rows]);
-  return rows.length?`<div class="table-wrap"><table class="wide-table"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>typeof c==="object"&&c!==null?`<td>${c.html}</td>`:typeof c==="number"?`<td class="number"><bdi>${n(c)}</bdi></td>`:
-    `<td>${c==null?"—":/^[123]\/[A-D]$/.test(c)?`<bdi dir="ltr">${esc(c)}</bdi>`:digits(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:empty();
+  if(!rows.length)return empty();
+  const cells=rows.map(row=>`<tr role="row">${row.map((value,i)=>{
+    const numeric=typeof value==="number";
+    const content=value==null?"—":typeof value==="object"?value.html:numeric?`<bdi>${n(value)}</bdi>`:
+      /^[123]\/[A-D]$/.test(value)?`<bdi dir="ltr">${esc(value)}</bdi>`:digits(value);
+    return `<td role="cell"${numeric?' class="number"':""} data-label="${esc(head[i])}">${content}</td>`;
+  }).join("")}</tr>`).join("");
+  return `<div class="responsive-table${mobileCards?" ledger-cards":""}">
+    <label class="table-mode no-print"><input type="checkbox">نمای مقایسه ستون‌ها</label>
+    <p class="table-swipe no-print">برای دیدن ستون‌های بیشتر، جدول را افقی بکشید.</p>
+    <div class="table-wrap"><table class="wide-table" role="table"><thead role="rowgroup"><tr role="row">${head.map(h=>`<th scope="col" role="columnheader">${esc(h)}</th>`).join("")}</tr></thead><tbody role="rowgroup">${cells}</tbody></table></div>
+  </div>`;
 }
 const original=(kind,r)=>headings[kind].map((_,i)=>r.raw[range[i]]??"");
 const monetaryColumn=kind=>kind==="income"?6:3;
@@ -1111,7 +1210,7 @@ function ledger() {
       +`<input type="search" value="${esc(state.query)}" id="query" placeholder="جست‌وجو در دفتر" aria-label="جست‌وجو">`
       +button("پاک‌کردن فیلتر","clear-filters"),
       button("ثبت ردیف","new","","primary")+button("Excel قابل ورود مجدد","raw"))
-    +panel("گردش‌ها",table(["ردیف",...headings[state.kind],"عملیات"],localRows,{exportable:false})+
+    +panel("گردش‌ها",table(["ردیف",...headings[state.kind],"عملیات"],localRows,{exportable:false,mobileCards:true})+
     `<div class="pagination"><span>${n(filtered.length)} ردیف · جمع ${n(sumBy(filtered,"amount"))} ریال</span><div class="inline-actions">
     ${button("قبلی","prev",start===0?"disabled":"")}${button("بعدی","next",start+size>=filtered.length?"disabled":"")}</div></div>`);
 }
@@ -1199,16 +1298,39 @@ function checkPage(){
 }
 
 const pages={home,analytics:analyticsPage,ledger,wings:wingPage,charges:chargePage,shared:commonPage,petty:pettyPage,cash:()=>assetPage(false),stock:()=>assetPage(true),check:checkPage,settings:settingsPage};
+const compactScreen=matchMedia("(max-width: 840px)");
+let drawerTrigger=null;
+function drawer(open,trigger=null){
+  const sidebar=$("#sidebar");
+  if(open&&!compactScreen.matches)return;
+  const wasOpen=sidebar.classList.contains("open");
+  if(open)drawerTrigger=trigger||$(".mobile-menu");
+  sidebar.classList.toggle("open",open);
+  $("#drawer-scrim").hidden=!open;
+  $("#workspace").inert=open;
+  $("#mobile-nav").inert=open;
+  sidebar.inert=!open&&compactScreen.matches;
+  document.body.classList.toggle("drawer-open",open);
+  $(".mobile-menu").setAttribute("aria-expanded",String(open));
+  $("#mobile-nav [data-do=menu]")?.setAttribute("aria-expanded",String(open));
+  if(open) $(".drawer-close").focus();
+  else if(wasOpen&&compactScreen.matches)(drawerTrigger?.isConnected?drawerTrigger:$(".mobile-menu")).focus();
+}
 function render(){
   excelOutput=[];
   $("#nav").innerHTML=Object.entries(labels).map(([key,[name,sign]])=>`<a class="nav-link" href="#${key}" ${state.view===key?'aria-current="page"':""}><span class="nav-sign" aria-hidden="true">${sign}</span>${name}</a>`).join("");
   $("#crumb").textContent=labels[state.view][0];
+  $("#mobile-nav").innerHTML=[
+    ["home","خانه","◈"],["ledger","دفتر ثبت","≡"],["wings","بال‌ها","▦"],["analytics","تحلیل","▥"]
+  ].map(([id,label,mark])=>`<a href="#${id}" ${state.view===id?'aria-current="page"':""}><span aria-hidden="true">${mark}</span><small>${label}</small></a>`).join("")
+    +`<button data-do="menu" aria-label="فهرست کامل" aria-controls="sidebar" aria-expanded="${$("#sidebar").classList.contains("open")}"><span aria-hidden="true">···</span><small>بیشتر</small></button>`;
+  $("#main").dataset.view=state.view;
   $("#main").innerHTML=pages[state.view]();
 }
 function navigate(){
   const view=location.hash.slice(1);
   state.view=Object.hasOwn(pages,view)?view:"home";
-  state.page=0;state.month="";$("#sidebar").classList.remove("open");
+  state.page=0;state.month="";drawer(false);
   render();window.scrollTo(0,0);
 }
 function download(blob,name){
@@ -1308,7 +1430,8 @@ document.addEventListener("click",event=>{
   if(!target)return;
   const action=target.dataset.do;
   try{
-    if(action==="menu")$("#sidebar").classList.toggle("open");
+    if(action==="menu")drawer(true,target);
+    if(action==="menu-close")drawer(false);
     if(action==="focus-archive")$(".archive-card")?.scrollIntoView({block:"start",behavior:"smooth"});
     if(action==="archive-folder"&&(!state.dirty||confirm("تغییرات محلی هنوز ذخیره نشده‌اند. پوشه جدید را باز می‌کنید؟")))$("#archive-folder").click();
     if(action==="archive-refresh")void startArchive();
@@ -1359,6 +1482,19 @@ document.addEventListener("input",event=>{
   $("#query").focus();$("#query").setSelectionRange(end,end);
 });
 window.addEventListener("hashchange",navigate);
+document.addEventListener("click",event=>{
+  if(compactScreen.matches&&event.target.closest("#sidebar a"))drawer(false);
+});
+document.addEventListener("keydown",event=>{
+  if(!$("#sidebar").classList.contains("open"))return;
+  if(event.key==="Escape"){event.preventDefault();drawer(false);return;}
+  if(event.key!=="Tab")return;
+  const focusable=[...$("#sidebar").querySelectorAll("a[href],button")];
+  const first=focusable[0],last=focusable.at(-1);
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+});
+compactScreen.addEventListener("change",()=>drawer(false));
 navigate();
 void startArchive();
 </script>
