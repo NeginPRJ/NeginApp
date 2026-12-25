@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>نگین ماهان | گزارش‌های مالی</title>
 <style>@font-face {
   font-family: 'Vazirmatn';
@@ -205,6 +205,18 @@ body{font-family:Vazirmatn,Tahoma,sans-serif}
 .wide-table th,.wide-table td{white-space:nowrap}.number{font-variant-numeric:tabular-nums;white-space:nowrap}
 .print-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .dashboard-links{margin-bottom:13px}
+.archive-card{display:grid;grid-template-columns:minmax(210px,1fr) minmax(225px,1.08fr) auto;gap:15px;align-items:center;padding:15px 17px;border-color:#a9d8ca}
+.archive-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.archive-heading p{color:var(--muted);font-size:11px;margin-top:3px}
+.archive-mark{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none;font-size:23px}
+.archive-picker{min-width:0}
+.archive-picker label{font-size:11px;font-weight:700;color:var(--muted)}
+.archive-select-wrap select{width:100%;margin-top:3px;min-height:42px;border-color:#aedbd0;background:var(--surface);font-size:13px;font-weight:650}
+.archive-meta{color:var(--muted);font-size:11px;margin-top:4px;min-height:19px}
+.archive-meta .pill{margin-inline-end:4px}
+.archive-tools:empty{display:none}
+@media(max-width:850px){.archive-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.archive-tools:not(:empty){grid-column:1/-1}}
+@media(max-width:550px){.archive-card{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}.archive-mark{width:32px;height:32px;font-size:19px}.archive-tools:not(:empty){grid-column:auto}}
 .analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .analytics-grid .panel{min-width:0}
 .analytics-legend{display:flex;flex-wrap:wrap;gap:12px;color:var(--muted);font-size:11px;margin-bottom:8px}
@@ -353,10 +365,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <nav class="nav-wrap" id="nav" aria-label="گزارش‌ها"></nav>
   <div class="side-footer"><div class="local-status"><i></i><div>پردازش روی دستگاه<small>فایل‌ها به سرور ارسال نمی‌شوند</small></div></div></div></aside>
   <div class="workspace"><header class="topbar"><div class="top-start"><button class="icon-button mobile-menu" data-do="menu" aria-label="منو">☰</button><strong id="crumb">داشبورد</strong></div>
-  <div class="top-controls"><button class="icon-button" data-do="theme" aria-label="تغییر پوسته">◐</button><button class="button primary" data-do="upload" data-kind="inputs">ورود اکسل</button></div></header>
+  <div class="top-controls"><button class="icon-button" data-do="theme" aria-label="تغییر پوسته">◐</button><a class="button secondary" href="#settings">تنظیمات</a></div></header>
   <main id="main"></main></div>
 </div>
 <input type="file" id="file" accept=".xlsx,.xlsm" hidden>
+<input type="file" id="archive-folder" webkitdirectory multiple hidden>
 <dialog id="dialog"></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script>const months = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const wings = [1,2,3].flatMap(n => [...'ABCD'].map(letter => `${n}/${letter}`));
@@ -767,6 +780,43 @@ function analyticsPage(){
     +`</article>`;
 }
 
+const archiveDateFormatter = new Intl.DateTimeFormat("en-US-u-ca-persian",{
+  timeZone:"UTC",year:"numeric",month:"2-digit",day:"2-digit"
+});
+
+function archiveFileDate(name) {
+  const plain=name.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16));
+  const match=plain.match(/(?:^|[^0-9])((?:13|14|19|20)[0-9]{2})([-_. ])?([01][0-9])(?:\2)?([0-3][0-9])(?=[^0-9]|$)/);
+  if(!match)return null;
+  const [,y,,m,d]=match;
+  const year=Number(y),month=Number(m),day=Number(d);
+  if(month<1||month>12||day<1||day>31)return null;
+  if(year>=1900){
+    const iso=`${y}-${m}-${d}`;
+    const date=new Date(iso);
+    if(isNaN(+date)||date.toISOString().slice(0,10)!==iso)return null;
+    return iso;
+  }
+  const initial=Date.UTC(year+621,2,18);
+  const offset=(month-1)*31-Math.max(month-7,0);
+  for(let delta=-2;delta<=10;delta++){
+    const trial=new Date(initial+(offset+day+delta)*86400000);
+    const info=Object.fromEntries(archiveDateFormatter.formatToParts(trial).map(p=>[p.type,Number(p.value)]));
+    if(info.year===year&&info.month===month&&info.day===day)return trial.toISOString().slice(0,10);
+  }
+  return null;
+}
+
+function archiveItems(files) {
+  const items=[];
+  for(const file of files) {
+    if(file.name.startsWith("~$")||!/\.xlsx$/i.test(file.name))continue;
+    const date=archiveFileDate(file.name);
+    if(date)items.push({name:file.name,date,file});
+  }
+  return items.sort((a,b)=>b.date.localeCompare(a.date)||b.name.localeCompare(a.name,"fa",{numeric:true}));
+}
+
 const $=s=>document.querySelector(s);
 const fa=new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2});
 const n=x=>x==null?"—":fa.format(x);
@@ -778,9 +828,11 @@ const headings={
  treasury:["تاریخ پرداخت","ماه پرداخت","موارد مصرف","مبلغ","محل مصرف","بال","توضیحات"],
  petty:["تاریخ پرداخت","ماه","موارد مصرف","مبلغ","محل مصرف","بال","نوع پرداختی"]
 };
-const labels={home:["داشبورد","◈"],analytics:["تحلیل مالی","▥"],ledger:["دفتر ثبت","≡"],wings:["گزارش ۱۲ بال","▦"],charges:["شارژ واحدها","▤"],shared:["مشاعات","◉"],petty:["تنخواه","▣"],cash:["موجودی خزانه","◒"],stock:["انبار","□"],check:["کنترل ورودی","✓"]};
-const state={rows:[],asset:null,stock:null,source:"",view:"home",wing:"1/A",month:"",kind:"income",query:"",ledgerWing:"",ledgerCategory:"",analysisBuilding:"",page:0,opening:33239205};
+const labels={home:["داشبورد","◈"],analytics:["تحلیل مالی","▥"],ledger:["دفتر ثبت","≡"],wings:["گزارش ۱۲ بال","▦"],charges:["شارژ واحدها","▤"],shared:["مشاعات","◉"],petty:["تنخواه","▣"],cash:["موجودی خزانه","◒"],stock:["انبار","□"],check:["کنترل ورودی","✓"],settings:["تنظیمات","⚙"]};
+const state={rows:[],asset:null,stock:null,source:"",view:"home",wing:"1/A",month:"",kind:"income",query:"",ledgerWing:"",ledgerCategory:"",analysisBuilding:"",page:0,opening:33239205,dirty:false};
 let uploadKind="inputs", excelOutput=[], toastTimer;
+const archive={files:[],selected:"",pending:"",phase:"loading",request:0,error:""};
+const archiveDateLabel=new Intl.DateTimeFormat("fa-IR",{timeZone:"UTC",year:"numeric",month:"long",day:"numeric"});
 const button=(text,action,attrs="",kind="secondary")=>`<button class="button ${kind}" data-do="${action}" ${attrs}>${text}</button>`;
 const option=(items,selected)=>items.map(([v,t])=>`<option value="${esc(v)}" ${v===selected?"selected":""}>${esc(t)}</option>`).join("");
 const monthOptions=[["","همه ماه‌ها"],...months.map(m=>[m,m])];
@@ -829,23 +881,111 @@ function importedRows(sheets) {
   return out;
 }
 
+function archiveCard() {
+  const active=archive.files.find(f=>f.name===archive.selected);
+  const pending=archive.files.find(f=>f.name===archive.pending);
+  const newest=archive.files[0];
+  const options=archive.files.map(f=>[f.name,`${f.name}${f.name===newest?.name?" · تازه‌ترین":""}`]);
+  const placeholder=archive.phase==="loading"?"در حال خواندن فهرست آرشیو…":
+    archive.phase==="local"?"ابتدا پوشه آرشیو را انتخاب کنید":"انتخاب فایل از آرشیو";
+  const localLink=location.protocol==="file:"?button("انتخاب پوشه archive","archive-folder","",archive.phase==="local"?"primary":"secondary"):"";
+  const dashboardStatus=pending?`در حال خواندن ${esc(pending.name)}…`:archive.error?esc(archive.error):active?
+    `<span class="pill teal">فایل فعال</span> ${archiveDateLabel.format(new Date(active.date))} · ${n(state.rows.length)} ردیف${state.dirty?" · دارای تغییر محلی":""}`
+    :state.source?`دفتر فعال ${esc(state.source)}`:archive.phase==="local"?"در حالت باز کردن مستقیم HTML، مرورگر برای خواندن پوشه کناری به انتخاب شما نیاز دارد."
+    :archive.phase==="failed"?"فهرست آرشیو قابل خواندن نیست. وجود فایل archive/index.json در مسیر انتشار را بررسی کنید."
+    :archive.phase==="empty"?"فایل تاریخ‌دار در آرشیو پیدا نشد.":"";
+  return `<section class="panel archive-card" aria-labelledby="archive-title">
+    <div class="archive-heading"><span class="archive-mark" aria-hidden="true">▤</span><div><h2 id="archive-title">آرشیو فایل‌های مالی</h2><p>با انتخاب فایل، داشبورد و گزارش‌ها به‌روز می‌شوند.</p></div></div>
+    <div class="archive-picker"><label for="archive-select">انتخاب تاریخ گزارش</label><div class="archive-select-wrap">
+      <select id="archive-select" ${archive.files.length?"":"disabled"}>${option([["",placeholder],...options],archive.pending||archive.selected)}</select></div>
+      <div class="archive-meta" aria-live="polite">${dashboardStatus}</div></div>
+    <div class="archive-tools">${localLink}${archive.phase==="failed"&&location.protocol!=="file:"?button("بارگیری دوباره","archive-refresh"):""}</div></section>`;
+}
+
+function installInput(rows,name) {
+  Object.assign(state,{rows,source:name,page:0,ledgerWing:"",ledgerCategory:"",dirty:false});
+}
+
+async function openArchive(name) {
+  const item=archive.files.find(f=>f.name===name);
+  if(!item||archive.selected===name&&!archive.pending)return;
+  const request=++archive.request;
+  archive.pending=item.name;archive.error="";render();
+  try{
+    let file=item.file;
+    if(!file){
+      const response=await fetch(`archive/${encodeURIComponent(item.name)}`,{cache:"no-cache"});
+      if(!response.ok) throw new Error("دریافت فایل آرشیو انجام نشد.");
+      file=await response.blob();
+    }
+    const data=importedRows(await loadExcel(file,Object.values(sourceNames)));
+    if(request!==archive.request)return;
+    installInput(data,item.name);
+    archive.selected=item.name;
+    info("فایل آرشیو فعال شد.");
+  }catch(error){if(request===archive.request){archive.error=error.message;info(error.message,true);}}
+  finally{
+    if(request===archive.request){archive.pending="";render();}
+  }
+}
+
+function installArchive(items) {
+  archive.files=items;
+  archive.phase=items.length?"ready":"empty";
+  if(!items.some(x=>x.name===archive.selected))archive.selected="";
+  render();
+  if(items.length)void openArchive(items[0].name);
+}
+
+async function startArchive() {
+  if(location.protocol==="file:"){archive.phase="local";render();return;}
+  const request=++archive.request;
+  archive.phase="loading";render();
+  try{
+    const response=await fetch("archive/index.json",{cache:"no-cache"});
+    if(!response.ok)throw new Error("Manifest unavailable");
+    const manifest=await response.json();
+    if(!Array.isArray(manifest.files))throw new Error("Invalid manifest");
+    const names=[...new Set(manifest.files.map(item=>item?.name).filter(name=>typeof name==="string"&&!/[\\/]/.test(name)))];
+    if(request===archive.request)installArchive(archiveItems(names.map(name=>({name}))).map(({name,date})=>({name,date})));
+  }catch{if(request===archive.request){archive.phase="failed";render();}}
+}
+
+function leaveArchive(){
+  archive.request++;
+  archive.pending="";
+  archive.selected="";
+  archive.error="";
+  if(archive.phase==="loading")archive.phase="empty";
+}
+
 function home() {
   const stats=dashboard(state.rows);
   const max=Math.max(1,...stats.months.flatMap(m=>[m.income,m.expenses]));
   const graph=stats.months.map(m=>`<div class="bar-slot" title="${m.label} · دریافت ${n(m.income)} · پرداخت ${n(m.expenses)}">
   <div class="bars"><i style="height:${Math.max(0,100*m.income/max)}%"></i><i style="height:${Math.max(0,100*m.expenses/max)}%"></i></div><small>${m.label}</small></div>`).join("");
-  return `<section class="hero"><div class="hero-copy"><span class="hero-tag"><i></i> سال مالی ۱۴۰۵</span><h2>دفتر مالی نگین ماهان</h2><p>گردش مجتمع، سهم بال‌ها و گزارش‌های قابل ارائه</p>${button(state.source?"مشاهده دفتر ثبت":"انتخاب فایل اطلاعات نهایی",state.source?"ledger":"upload",'data-kind="inputs"')}</div>
+  return `<section class="hero"><div class="hero-copy"><span class="hero-tag"><i></i> سال مالی ۱۴۰۵</span><h2>دفتر مالی نگین ماهان</h2><p>گردش مجتمع، سهم بال‌ها و گزارش‌های قابل ارائه</p>${button(state.source?"مشاهده دفتر ثبت":"مشاهده آرشیو",state.source?"ledger":"focus-archive")}</div>
   <div class="art" aria-hidden="true"><div class="orbit"></div><div class="orbit two"></div><div class="skyline"><i class="tower a"></i><i class="tower b"></i><i class="tower c"></i><i class="tower d"></i></div><i class="spark s1"></i><i class="spark s2"></i></div></section>`
+  +archiveCard()
   +metrics([["دریافت دوره",stats.income],["هزینه جاری",stats.expenses],["خالص گردش",stats.net],["ردیف‌های دفتر",stats.count,"ردیف"]])
   +`<div class="score-grid">${panel("گردش ماهانه",`<div class="panel-pad"><div class="legend"><span><i></i>دریافت</span><span class="out"><i></i>هزینه</span></div><div class="bar-chart" aria-label="نمودار گردش ماهانه">${graph}</div></div>`)}
-  ${panel("منابع و پرونده",`<div class="panel-pad source-status">${[
-   ["اطلاعات نهایی",state.source||"آماده ورود","inputs"],["گزارش موجودی خزانه",state.asset?.name||"فایل add report.xlsx","cash"],["موجودی انبار",state.stock?.name||"شیت انبار فایل پایه","stock"]
-  ].map(([label,sub,key])=>`<div class="source-card"><div><strong>${label}</strong><small>${esc(sub)}</small></div>${button("انتخاب فایل","upload",`data-kind="${key}"`)}</div>`).join("")}
-  <div class="inline-actions">${button("بارگذاری پروژه","project-open")}${button("ذخیره پروژه","project-save")}${button("نمونه نمایشی","demo")}</div></div>`)}</div>`
+  ${panel("دسترسی سریع",`<div class="panel-pad source-status">${[
+   ["گزارش بال‌ها","سهم و مانده هر یک از ۱۲ بال","wings"],["تحلیل مالی","نمودارها، مقایسه و روندها","analytics"],["تنظیمات پرونده","ورود دستی و ذخیره پروژه","settings"]
+  ].map(([label,sub,key])=>`<div class="source-card"><div><strong>${label}</strong><small>${esc(sub)}</small></div><a class="button secondary" href="#${key}">مشاهده</a></div>`).join("")}</div>`)}</div>`
   +`<div class="tools dashboard-links no-print"><a href="#analytics" class="button primary">نمودارها و تحلیل مالی</a><a href="#wings" class="button secondary">گزارش بال‌ها</a><a href="#charges" class="button secondary">شارژ واحدها</a></div>`
   +panel("نمای کلی ۱۲ بال",table(["بال","درآمد با افتتاحیه","هزینه","مانده محاسباتی"],wings.map(w=>{
     const a=wingReport(state.rows,w);return [w,round(a.revenue),round(a.expense),round(a.revenue-a.expense)];
   })));
+}
+
+function settingsPage(){
+  return title("تنظیمات","منابع ورودی و پرونده مالی")
+   +panel("ورود دستی منابع",`<div class="panel-pad source-status">${[
+      ["اطلاعات نهایی",state.source||"شیت‌های درآمد، خزانه و تنخواه","inputs"],
+      ["گزارش موجودی خزانه",state.asset?.name||"فایل add report.xlsx","cash"],
+      ["موجودی انبار",state.stock?.name||"شیت انبار فایل پایه","stock"]
+    ].map(([label,sub,key])=>`<div class="source-card"><div><strong>${label}</strong><small>${esc(sub)}</small></div>${button("انتخاب فایل","upload",`data-kind="${key}"`)}</div>`).join("")}</div>`)
+   +panel("پرونده و تنظیمات دستگاه",`<div class="panel-pad inline-actions">${button("بارگذاری پروژه","project-open")}${button("ذخیره پروژه","project-save")}${button("نمونه نمایشی","demo")}${button("تغییر پوسته","theme")}</div>`);
 }
 
 function ledger() {
@@ -926,7 +1066,6 @@ const cached=(row,key)=>{
 function assetPage(isStock) {
   const item=isStock?state.stock:state.asset;
   const name=isStock?"انبار":"موجودی خزانه";
-  const kind=isStock?"stock":"cash";
   const head=isStock?["ردیف","نام کالا","تعداد","فی واحد","قیمت","محل مصرف"]:
     ["ردیف","عنوان","نقدینگی","موتورخانه","آسانسور","بازسازی","متفرقه","موجودی بال","ستون H","ستون I","ستون J"];
   const report=item?.rows.filter(r=>r.row>2).map(r=>[r.row,...[...(isStock?"ABCDE":"ABCDEFGHIJ")].map(c=>c==="A"?r.cells.A||"":cached(r,c))])||[];
@@ -934,7 +1073,7 @@ function assetPage(isStock) {
     const r=wingReport(state.rows,w);return [w,round(r.revenue),round(r.expense),round(r.revenue-r.expense)];
   })),"محاسبه با هر ثبت یا تغییر دفتر تازه می‌شود.");
   return title(name,isStock?"اقلام و مقادیر ثبت‌شده در شیت انبار فایل پایه":"گزارش «add report.xlsx» و گردش جاری سامانه")
-    +tools("",button(isStock?"ورود فایل پایه":"ورود add report.xlsx","upload",`data-kind="${kind}"`,"primary"))
+    +tools("",`<a class="button secondary" href="#settings">منابع ورودی در تنظیمات</a>`)
     +(isStock?"":notice("ستون‌های وابسته به پیوند بیرونی با آخرین مقدار ذخیره‌شده فایل نمایش داده می‌شوند. سلول بدون مقدار به‌صورت خط تیره دیده می‌شود."))
     +panel(item?.rows[0]?.cells.A?digits(item.rows[0].cells.A):name,table(head,report))+live;
 }
@@ -956,7 +1095,7 @@ function checkPage(){
     +panel("ردیف‌های قابل بازبینی",table(["شیت","ردیف","مشاهده"],issues));
 }
 
-const pages={home,analytics:analyticsPage,ledger,wings:wingPage,charges:chargePage,shared:commonPage,petty:pettyPage,cash:()=>assetPage(false),stock:()=>assetPage(true),check:checkPage};
+const pages={home,analytics:analyticsPage,ledger,wings:wingPage,charges:chargePage,shared:commonPage,petty:pettyPage,cash:()=>assetPage(false),stock:()=>assetPage(true),check:checkPage,settings:settingsPage};
 function render(){
   excelOutput=[];
   $("#nav").innerHTML=Object.entries(labels).map(([key,[name,sign]])=>`<a class="nav-link" href="#${key}" ${state.view===key?'aria-current="page"':""}><span class="nav-sign" aria-hidden="true">${sign}</span>${name}</a>`).join("");
@@ -1000,7 +1139,7 @@ function showEntry(item){
     const r=mapSource(k,row,cells);
     if(item) state.rows=state.rows.map(x=>x===item?r:x);
     else state.rows=[r,...state.rows];
-    state.source||="دفتر ثبت دستی"; modal.close();render();info("ردیف ثبت شد. برای نگهداری، پروژه را ذخیره کنید.");
+    state.source||="دفتر ثبت دستی"; state.dirty=true;modal.close();render();info("ردیف ثبت شد. برای نگهداری، پروژه را ذخیره کنید.");
   });
 }
 function makeProject(){
@@ -1016,12 +1155,13 @@ function restore(data){
   state.source=String(data.source||"پروژه نگین");
   state.asset=validAsset(data.asset);state.stock=validAsset(data.stock);
   state.opening=Number.isSafeInteger(data.opening)?data.opening:33239205;
+  state.dirty=false;
 }
 function demo(){
   const rows=wings.map((w,i)=>mapSource("income",i+2,{A:"1405/01/12",B:"فروردین",C:"1",D:"واحد نمونه",E:`نگین ${w[0]}`,F:w[2],G:String(65000000+i*11000000),H:"فروردین"}));
   rows.push(mapSource("treasury",2,{A:"1405/01/17",B:"فروردین",C:"نگهداری محوطه نمونه",D:"195000000",E:"مشاعات فروردین",F:"abcd"}));
   rows.push(mapSource("petty",2,{A:"1405/02/10",B:"اردیبهشت",C:"تعمیر نمونه",D:"15500000",E:"نگین 1",F:"A",G:"تنخواه"}));
-  state.rows=rows;state.asset=null;state.stock=null;state.source="داده ساختگی نمایشی";render();
+  leaveArchive();state.rows=rows;state.asset=null;state.stock=null;state.source="داده ساختگی نمایشی";state.dirty=false;render();
 }
 function shareReport(){
   const previous=excelOutput;
@@ -1039,8 +1179,9 @@ $("#file").addEventListener("change",async event=>{
     if(kind==="project"){
       if(file.size>30*1024*1024)throw new Error("فایل پروژه بیش از حد بزرگ است.");
       restore(JSON.parse(await file.text()));
+      leaveArchive();
     }
-    else if(kind==="inputs"){state.rows=importedRows(await loadExcel(file,Object.values(sourceNames)));state.source=file.name;}
+    else if(kind==="inputs"){const rows=importedRows(await loadExcel(file,Object.values(sourceNames)));leaveArchive();installInput(rows,file.name);}
     else {
       const sheet=kind==="cash"?"موجودی":"انبار";
       const data=(await loadExcel(file,[sheet]))[sheet];
@@ -1052,12 +1193,21 @@ $("#file").addEventListener("change",async event=>{
     render();info("فایل با موفقیت خوانده شد.");
   }catch(error){info(error.message,true);}
 });
+$("#archive-folder").addEventListener("change",event=>{
+  const items=archiveItems([...event.target.files]);
+  event.target.value="";
+  if(!items.length){info("در پوشه انتخاب‌شده فایل Excel تاریخ‌دار پیدا نشد.",true);return;}
+  leaveArchive();installArchive(items);
+});
 document.addEventListener("click",event=>{
   const target=event.target.closest("[data-do]");
   if(!target)return;
   const action=target.dataset.do;
   try{
     if(action==="menu")$("#sidebar").classList.toggle("open");
+    if(action==="focus-archive")$(".archive-card")?.scrollIntoView({block:"start",behavior:"smooth"});
+    if(action==="archive-folder"&&(!state.dirty||confirm("تغییرات محلی هنوز ذخیره نشده‌اند. پوشه جدید را باز می‌کنید؟")))$("#archive-folder").click();
+    if(action==="archive-refresh")void startArchive();
     if(action==="theme")document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark";
     if(action==="ledger")location.hash="ledger";
     if(action==="upload"||action==="project-open"){
@@ -1068,7 +1218,7 @@ document.addEventListener("click",event=>{
     if(action==="demo"&&(!state.rows.length||confirm("داده نمایشی جایگزین پرونده فعلی شود؟")))demo();
     if(action==="raw")exportInput();
     if(action==="export"&&excelOutput.length) download(workbook(excelOutput),`negin-${state.view}.xlsx`);
-    if(action==="project-save")download(new Blob([JSON.stringify(makeProject())],{type:"application/json"}),"negin-project.json");
+    if(action==="project-save"){download(new Blob([JSON.stringify(makeProject())],{type:"application/json"}),"negin-project.json");state.dirty=false;render();}
     if(action==="share")shareReport();
     if(action==="print")window.print();
     if(action==="new")showEntry();
@@ -1079,6 +1229,11 @@ document.addEventListener("click",event=>{
   }catch(error){info(error.message,true);}
 });
 document.addEventListener("change",event=>{
+  if(event.target.id==="archive-select"){
+    if(event.target.value&&(!state.dirty||confirm("تغییرات محلی هنوز ذخیره نشده‌اند. فایل دیگری را باز می‌کنید؟")))void openArchive(event.target.value);
+    else render();
+    return;
+  }
   const fieldKey=event.target.dataset.filter;
   if(fieldKey){
     state[fieldKey]=event.target.value;
@@ -1087,7 +1242,7 @@ document.addEventListener("change",event=>{
   }
   if(event.target.id==="opening"){
     const raw=latin(event.target.value).replace(/[٬,]/g,"");
-    if(/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))){state.opening=Number(raw);render();}
+    if(/^-?\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))){state.opening=Number(raw);state.dirty=true;render();}
     else info("مانده افتتاحیه باید عدد صحیح ریالی باشد.",true);
   }
 });
@@ -1099,6 +1254,7 @@ document.addEventListener("input",event=>{
 });
 window.addEventListener("hashchange",navigate);
 navigate();
+void startArchive();
 </script>
 </body>
 </html>

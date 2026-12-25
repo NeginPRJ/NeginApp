@@ -1,0 +1,38 @@
+name: Publish Negin archive
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: negin-pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node archive-index.mjs
+      - run: |
+          mkdir -p _site/archive
+          cp index.html _site/index.html
+          node --input-type=module -e 'import { readFile, copyFile } from "node:fs/promises"; const {files}=JSON.parse(await readFile("archive/index.json","utf8")); await copyFile("archive/index.json","_site/archive/index.json"); for(const file of files) await copyFile("archive/"+file.name,"_site/archive/"+file.name);'
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deploy
