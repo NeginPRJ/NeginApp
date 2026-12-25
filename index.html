@@ -215,6 +215,15 @@ body{font-family:Vazirmatn,Tahoma,sans-serif}
 .archive-meta{color:var(--muted);font-size:11px;margin-top:4px;min-height:19px}
 .archive-meta .pill{margin-inline-end:4px}
 .archive-tools:empty{display:none}
+.publish-flow{display:grid;gap:12px}
+.publish-flow .notice,.publish-flow .error{margin:0}
+.publish-steps{display:flex;gap:10px 20px;flex-wrap:wrap;margin:0;padding:0;list-style:none;color:var(--muted);font-size:12px}
+.publish-steps li{display:flex;align-items:center;gap:6px}
+.publish-steps span{display:grid;place-items:center;width:22px;height:22px;border-radius:8px;color:var(--accent);background:var(--accent-soft);font-weight:700}
+.publish-file,.publish-access{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.publish-ready{display:grid;gap:9px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
+.publish-ready input{width:125px;margin-inline-start:5px}
+.publish-ready p,.publish-ready label{font-size:12px}
 @media(max-width:850px){.archive-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.archive-tools:not(:empty){grid-column:1/-1}}
 @media(max-width:550px){.archive-card{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}.archive-mark{width:32px;height:32px;font-size:19px}.archive-tools:not(:empty){grid-column:auto}}
 .analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -817,6 +826,99 @@ function archiveItems(files) {
   return items.sort((a,b)=>b.date.localeCompare(a.date)||b.name.localeCompare(a.name,"fa",{numeric:true}));
 }
 
+const githubUploadUrl="https://github.com/NeginPRJ/NeginApp/upload/main/archive";
+const publish={busy:false,request:0,fileName:"",rows:null,problems:[],corrections:[],error:"",date:"",revision:"",downloaded:""};
+const publishCalendar=new Intl.DateTimeFormat("en-US-u-ca-persian",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"});
+const publishClock=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+
+function inspectPublication(rows) {
+  const problems=[];
+  const corrections=[];
+  const dates=new Map();
+  const normalized=rows.map(row=>{
+    const date=row.date.replace(/[.]$/,"").trim();
+    const iso=dates.get(date)??(validDate(date)?archiveFileDate(date.replaceAll("/","-")+".xlsx"):false);
+    dates.set(date,iso||false);
+    const found=[];
+    if(!iso)found.push("تاریخ شمسی نامعتبر");
+    if(row.amount==null)found.push("مبلغ ریالی نامعتبر");
+    if(found.length)problems.push([sourceNames[row.kind],row.row,found.join(" و ")]);
+    if(iso&&date!==row.date){
+      corrections.push([sourceNames[row.kind],row.row,row.date,date]);
+      return {...row,date,raw:{...row.raw,A:date}};
+    }
+    return row;
+  });
+  return {rows:normalized,problems,corrections};
+}
+
+function publishFilename() {
+  const dated=latin(publish.date).replaceAll("/","-");
+  if(!/^14\d{2}-\d{2}-\d{2}$/.test(dated)||!archiveFileDate(dated+".xlsx"))return "";
+  return `اطلاعات نهایی - ${dated} - ${publish.revision}.xlsx`;
+}
+
+async function preparePublication(file){
+  const request=++publish.request;
+  Object.assign(publish,{busy:true,fileName:file.name,rows:null,problems:[],corrections:[],error:"",downloaded:""});
+  render();
+  try{
+    if(!/\.xlsx$/i.test(file.name))throw new Error("فایل با پسوند XLSX انتخاب کنید.");
+    if(file.size>25*1024*1024)throw new Error("اندازه فایل برای بارگذاری تحت وب GitHub از ۲۵ مگابایت بیشتر است.");
+    const rows=importedRows(await loadExcel(file,Object.values(sourceNames)));
+    if(!rows.length)throw new Error("فایل داده مالی ندارد.");
+    const checked=inspectPublication(rows);
+    if(request!==publish.request)return;
+    const now=new Date();
+    const date=Object.fromEntries(publishCalendar.formatToParts(now).map(p=>[p.type,p.value]));
+    Object.assign(publish,{...checked,date:`${date.year}/${date.month}/${date.day}`,revision:publishClock.format(now).replaceAll(":","")});
+  }catch(error){if(request===publish.request)publish.error=error.message;}
+  finally{if(request===publish.request){publish.busy=false;render();}}
+}
+
+function downloadPublication(){
+  const name=publishFilename();
+  if(!name||!publish.rows?.length||publish.problems.length)return;
+  const datasets=Object.keys(headings).map(k=>[headings[k],...publish.rows.filter(r=>r.kind===k)
+    .map(r=>original(k,r).map((value,index)=>index===monetaryColumn(k)?r.amount:value))]);
+  const file=workbook(datasets,Object.values(sourceNames));
+  if(file.size>25*1024*1024){info("نسخه خروجی از سقف ۲۵ مگابایت GitHub بزرگ‌تر است.",true);return;}
+  download(file,name);
+  publish.downloaded=name;
+  render();
+}
+
+function publicationPanel(){
+  const filename=publishFilename();
+  const available=!publish.busy&&!publish.error&&publish.rows&&publish.problems.length===0;
+  const downloaded=filename&&publish.downloaded===filename;
+  const fileVisible=downloaded&&archive.files.some(f=>f.name===filename);
+  const action=button(publish.busy?"در حال بررسی…":"انتخاب Excel برای بررسی","upload",`data-kind="publish" ${publish.busy?"disabled":""}`,"primary");
+  const summary=publish.rows?table(["شیت","تعداد ردیف","جمع خام (ریال)"],Object.entries(sourceNames).map(([k,name])=>{
+    const rows=publish.rows.filter(r=>r.kind===k);
+    return [name,rows.length,sumBy(rows,"amount")];
+  }),{exportable:false}):"";
+  const issues=publish.problems.length?table(["شیت","ردیف","خطای ورودی"],publish.problems.slice(0,40),{exportable:false}):"";
+  return panel("آماده‌سازی Excel برای انتشار",`<div class="panel-pad publish-flow">
+    <ol class="publish-steps"><li><span>۱</span> انتخاب و بررسی</li><li><span>۲</span> دانلود نسخه تاریخ‌دار</li><li><span>۳</span> ثبت در GitHub</li></ol>
+    <div class="inline-actions">${action}${publish.fileName?`<span class="publish-file">${esc(publish.fileName)}</span>`:""}</div>
+    ${publish.error?`<p class="error" role="alert">${esc(publish.error)}</p>`:""}
+    ${summary}
+    ${publish.corrections.length?`<details><summary>${n(publish.corrections.length)} اصلاح قالب تاریخ در نسخه خروجی</summary>${table(["شیت","ردیف","تاریخ ورودی","تاریخ خروجی"],publish.corrections,{exportable:false})}</details>`:""}
+    ${issues?`<p class="notice">${n(publish.problems.length)} ردیف به اصلاح نیاز دارد. حداکثر چهل مورد اول نمایش داده می‌شود.</p>${issues}`:""}
+    ${available?`<div class="publish-ready">
+      <label>تاریخ فایل (شمسی) <input id="publish-date" dir="ltr" value="${esc(publish.date)}" aria-label="تاریخ فایل انتشار" placeholder="۱۴۰۵/۱۰/۰۴"></label>
+      <p>${filename?`نام خروجی <bdi>${digits(filename)}</bdi>`:"تاریخ شمسی معتبر وارد کنید."}</p>
+      <p>خروجی فقط سه شیت استاندارد را با مقادیر ثبت‌شده دارد. ردیف‌های فایل فعلی داشبورد با این بررسی عوض نمی‌شوند.</p>
+      <div class="inline-actions">${button("دانلود نسخه آماده","publish-download",filename?"":"disabled","primary")}
+        ${downloaded?`<a class="button secondary" href="${githubUploadUrl}" target="_blank" rel="noopener noreferrer">ادامه در GitHub ↗</a>`:""}</div>
+      ${downloaded?`<p>در GitHub، همین فایل دانلودشده را در پوشه <bdi>archive</bdi> انتخاب و تغییر را ثبت کنید. بعد از اجرای Pages، فهرست آرشیو به‌روز می‌شود.</p>
+        <div class="inline-actions">${fileVisible?"<span class=\"pill teal\">فایل در آرشیو این سایت دیده شد</span>":button("بازبینی فهرست آرشیو","archive-refresh")}</div>`:""}
+    </div>`:""}
+    <p class="publish-access">در سایت عمومی، فایل‌های منتشرشده از لینک مستقیم هم قابل دریافت‌اند.</p>
+  </div>`,"فایل اطلاعات نهایی را بررسی کنید و بارگذاری نهایی را با حساب GitHub خود انجام دهید.");
+}
+
 const $=s=>document.querySelector(s);
 const fa=new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2});
 const n=x=>x==null?"—":fa.format(x);
@@ -980,6 +1082,7 @@ function home() {
 
 function settingsPage(){
   return title("تنظیمات","منابع ورودی و پرونده مالی")
+   +publicationPanel()
    +panel("ورود دستی منابع",`<div class="panel-pad source-status">${[
       ["اطلاعات نهایی",state.source||"شیت‌های درآمد، خزانه و تنخواه","inputs"],
       ["گزارش موجودی خزانه",state.asset?.name||"فایل add report.xlsx","cash"],
@@ -1175,6 +1278,7 @@ function shareReport(){
 $("#file").addEventListener("change",async event=>{
   const file=event.target.files[0], kind=uploadKind;event.target.value="";
   if(!file)return;
+  if(kind==="publish"){await preparePublication(file);return;}
   try{
     if(kind==="project"){
       if(file.size>30*1024*1024)throw new Error("فایل پروژه بیش از حد بزرگ است.");
@@ -1213,10 +1317,11 @@ document.addEventListener("click",event=>{
     if(action==="upload"||action==="project-open"){
       const selected=action==="upload"?target.dataset.kind:"project";
       if((selected==="inputs"||selected==="project")&&state.rows.length&&!confirm("پرونده فعلی جایگزین می‌شود. ادامه می‌دهید؟"))return;
-      uploadKind=selected;$("#file").accept=selected==="project"?".json":".xlsx,.xlsm";$("#file").click();
+      uploadKind=selected;$("#file").accept=selected==="project"?".json":selected==="publish"?".xlsx":".xlsx,.xlsm";$("#file").click();
     }
     if(action==="demo"&&(!state.rows.length||confirm("داده نمایشی جایگزین پرونده فعلی شود؟")))demo();
     if(action==="raw")exportInput();
+    if(action==="publish-download")downloadPublication();
     if(action==="export"&&excelOutput.length) download(workbook(excelOutput),`negin-${state.view}.xlsx`);
     if(action==="project-save"){download(new Blob([JSON.stringify(makeProject())],{type:"application/json"}),"negin-project.json");state.dirty=false;render();}
     if(action==="share")shareReport();
@@ -1229,6 +1334,7 @@ document.addEventListener("click",event=>{
   }catch(error){info(error.message,true);}
 });
 document.addEventListener("change",event=>{
+  if(event.target.id==="publish-date"){publish.date=event.target.value;render();return;}
   if(event.target.id==="archive-select"){
     if(event.target.value&&(!state.dirty||confirm("تغییرات محلی هنوز ذخیره نشده‌اند. فایل دیگری را باز می‌کنید؟")))void openArchive(event.target.value);
     else render();
